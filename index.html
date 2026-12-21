@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Love Letter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#05070b;color:#c9d0d8;overflow:hidden;font:11px/1.5 'JetBrains Mono',ui-monospace,monospace;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;cursor:none;touch-action:none}
+.hud{position:fixed;pointer-events:none;color:#8f98a3;letter-spacing:.02em;padding:calc(14px + env(safe-area-inset-top)) 18px 0}
+.tl{left:0;top:0}.tr{right:0;top:0;text-align:right}
+.tl b{color:#d9dee5;font-weight:400}
+#hd{pointer-events:auto;outline:0;cursor:text}
+#cap{position:fixed;left:0;right:0;top:15%;text-align:center;padding:0 24px;pointer-events:none;font:italic 500 clamp(24px,4.6vw,52px)/1.2 'Cormorant Garamond',Georgia,serif;color:#f6ecf0;text-shadow:0 2px 24px #000;opacity:0;transition:opacity .7s}
+#cap.on{opacity:1}
+#bar{position:fixed;left:0;right:0;bottom:calc(44px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+#bar button,#bar label{font:inherit;color:#e8dde2;background:rgba(10,12,18,.72);border:1px solid rgba(255,150,185,.35);border-radius:999px;padding:9px 16px;cursor:pointer}
+#bar button:hover,#bar label:hover,#bar :focus-visible{border-color:#ff8fb3;color:#fff;outline:0}
+#chap{position:fixed;left:18px;right:18px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.14)}
+#chap button{font:inherit;font-size:10px;color:#6f7884;background:none;border:0;padding:6px 4px 9px;cursor:pointer}
+#chap button.on,#chap button:hover{color:#ffb3cb}
+#prog{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:linear-gradient(90deg,#ff7aa5,#ffc2a1);transition:width .4s}
+#cur{position:fixed;left:-20px;top:-20px;width:40px;height:40px;border:1px solid rgba(255,190,210,.85);border-radius:50%;pointer-events:none;opacity:0;box-shadow:0 0 18px rgba(255,120,170,.5)}
+#cur:after{content:"";position:absolute;inset:16px;border-radius:50%;background:#ff9bbd}
+#tip{position:fixed;pointer-events:none;opacity:0;background:rgba(14,16,22,.9);border:1px solid rgba(255,255,255,.18);color:#f1e6ea;padding:4px 9px;border-radius:5px;white-space:nowrap;transition:opacity .15s}
+#hint{position:fixed;inset:0;display:none;place-items:center;text-align:center;font:italic 500 28px 'Cormorant Garamond',Georgia,serif;color:#f6ecf0;padding:24px;pointer-events:none}
+@media(max-width:600px){.hud{font-size:9px;padding-left:12px;padding-right:12px}#chap{left:10px;right:10px}#chap button{font-size:8px;padding-left:2px;padding-right:2px}#bar{bottom:calc(46px + env(safe-area-inset-bottom));gap:6px}#bar button,#bar label{padding:8px 12px;font-size:10px}#cap{top:17%}}
+@media(max-width:600px){#wc{display:none}#bar{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;scrollbar-width:none}#bar button,#bar label{flex:none;min-height:40px;display:flex;align-items:center}#chap button{padding-top:12px}}
+@media(max-height:500px){.hud{padding-top:6px}#cap{top:10%;font-size:22px}#bar{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;bottom:calc(34px + env(safe-area-inset-bottom))}#bar button,#bar label{flex:none;padding:6px 10px}}
+@media(pointer:coarse){#cur{width:56px;height:56px;left:-28px;top:-28px}#cur:after{inset:24px}}
+@media(prefers-reduced-motion:reduce){#cap{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Your portrait written in 'I love you' in many languages"></canvas>
+<div class="hud tl"><b>LOVE_LETTER.txt</b><br><span id="hd" contenteditable spellcheck="false">@yourname</span><br><span id="wc"></span></div>
+<div class="hud tr"><span id="ph"></span><br><span id="zm"></span> &nbsp; <span id="tc"></span></div>
+<div id="cap"></div>
+<div id="hint">Add a photo and it will<br>turn into a love letter</div>
+<div id="bar">
+  <label tabindex="0" for="f">Upload photo</label>
+  <button id="tr">Play tour</button>
+  <button id="rp">Replay</button>
+  <button id="md">Colour + shine</button>
+  <button id="sv">Save image</button>
+  <button id="fs">Full screen</button>
+</div>
+<input id="f" type="file" accept="image/*" hidden>
+<nav id="chap"></nav>
+<div id="cur"></div><div id="tip"></div>
+<script src="portrait.js"></script>
+<script>
+const LG=`English|I love you
+Hindi|मुझे तुमसे प्यार है
+Bengali|আমি তোমাকে ভালোবাসি
+Spanish|Te amo
+French|Je t'aime
+German|Ich liebe dich
+Italian|Ti amo
+Portuguese|Eu te amo
+Dutch|Ik hou van je
+Swedish|Jag älskar dig
+Norwegian|Jeg elsker deg
+Danish|Jeg elsker dig
+Icelandic|Ég elska þig
+Finnish|Minä rakastan sinua
+Polish|Kocham cię
+Russian|Я тебя люблю
+Ukrainian|Я тебе кохаю
+Bulgarian|Обичам те
+Czech|Miluji tě
+Croatian|Volim te
+Hungarian|Szeretlek
+Romanian|Te iubesc
+Albanian|Të dua
+Greek|Σ' αγαπώ
+Turkish|Seni seviyorum
+Arabic|أحبك
+Hebrew|אני אוהב אותך
+Persian|دوستت دارم
+Urdu|مجھے تم سے محبت ہے
+Armenian|Ես քեզ սիրում եմ
+Georgian|მე შენ მიყვარხარ
+Japanese|愛してる
+Korean|사랑해
+Chinese|我爱你
+Thai|ฉันรักเธอ
+Vietnamese|Anh yêu em
+Indonesian|Aku cinta kamu
+Malay|Saya cintakan awak
+Filipino|Mahal kita
+Tamil|நான் உன்னை காதலிக்கிறேன்
+Telugu|నేను నిన్ను ప్రేమిస్తున్నాను
+Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ
+Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു
+Marathi|मी तुझ्यावर प्रेम करतो
+Gujarati|હું તને પ્રેમ કરું છું
+Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ
+Nepali|म तिमीलाई माया गर्छु
+Sinhala|මම ඔබට ආදරෙයි
+Swahili|Nakupenda
+Zulu|Ngiyakuthanda
+Afrikaans|Ek is lief vir jou
+Hawaiian|Aloha au iā ʻoe
+Irish|Tá grá agam duit
+Welsh|Dwi'n dy garu di
+Catalan|T'estimo
+Esperanto|Mi amas vin`.split('\n').map(l=>l.split('|'));
+
+const $=q=>document.querySelector(q),cv=$('#c'),cx=cv.getContext('2d'),W=1000;
+const FF='"Noto Sans","Noto Sans Devanagari","Noto Sans Bengali",system-ui,sans-serif';
+const HUES=[330,345,356,12,28,42,285,305,320],MODES=['Colour','Shine','Colour + shine'];
+const SMALL=matchMedia('(pointer:coarse),(max-width:600px)').matches,
+ cl=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const CAPS=[[.3,'every word, a different language…'],[4.6,'…till the letter became you.']];
+const layer=document.createElement('canvas');
+let vw,vh,dpr,H,pr,im,isDef,iw,ih,ix,iy,rh,lumF,words=[],base,wall,stops=[],sharp=null,fade=0,tone,
+ cam={x:500,y:300,z:1},tg={x:500,y:300,z:1},tour=false,ti=0,tt=0,T=0,last=0,capI=0,toured=false,mode=2,
+ L={x:0,y:0,a:0},ptr={x:0,y:0,on:false,touch:false},auto={on:true},pts=new Map(),pinch=null,capT;
+
+function fit(){dpr=Math.min(devicePixelRatio||1,SMALL?1.5:2);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;H=W*vh/vw}
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+
+/* grey, locally sharpened copy of the photo, used to shade inside the letters */
+function makeTone(gain){
+ const k=Math.min(1,(SMALL?900:1400)/Math.max(im.width,im.height)),w=im.width*k|0,h=im.height*k|0;
+ const read=c=>c.getContext('2d').getImageData(0,0,w,h).data;
+ const full=mk(w,h),fg=full.getContext('2d',{willReadFrequently:true});fg.drawImage(im,0,0,w,h);
+ const blur=div=>{const a=mk(Math.max(1,w/div|0),Math.max(1,h/div|0));a.getContext('2d').drawImage(full,0,0,a.width,a.height);
+  const b=mk(w,h),g=b.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(a,0,0,w,h);return read(b)};
+ const out=fg.getImageData(0,0,w,h),d=out.data,fine=blur(4),wide=blur(28),Y=(a,i)=>a[i]*.3+a[i+1]*.6+a[i+2]*.1;
+ for(let i=0;i<d.length;i+=4){
+  const v=Y(d,i),e=v+(v-Y(fine,i))*.9+(v-Y(wide,i))*.55;
+  d[i]=d[i+1]=d[i+2]=255*Math.pow(cl(e*gain/255,0,1),1.15)+14;d[i+3]=255;
+ }
+ fg.putImageData(out,0,0);tone=full;
+}
+
+function layout(){
+ const sc=Math.min(W*.93/im.width,H*.93/im.height);iw=im.width*sc;ih=im.height*sc;ix=(W-iw)/2;iy=(H-ih)/2;
+ const g=mk(W/2|0,H/2|0),gx=g.getContext('2d',{willReadFrequently:true}),gw=g.width,gh=g.height;
+ gx.fillRect(0,0,gw,gh);gx.filter='contrast(1.18)';gx.drawImage(im,ix/2,iy/2,iw/2,ih/2);
+ const d=gx.getImageData(0,0,gw,gh).data;let sum=0,n=0;
+ for(let i=0;i<d.length;i+=16){sum+=d[i]*.3+d[i+1]*.6+d[i+2]*.1;n++}
+ const gain=cl(.42/(sum/n/255/(iw*ih/(W*H))),.7,2.4);
+ lumF=(x,y)=>{x=x/2|0;y=y/2|0;if(x<0||y<0||x>=gw||y>=gh)return 0;const i=(y*gw+x)*4;return cl((d[i]*.3+d[i+1]*.6+d[i+2]*.1)/255*gain,0,1)};
+ makeTone(gain);
+ rh=Math.sqrt(iw*ih/(5.7*(SMALL?7500:11000)));words=[];
+ cx.font='100px '+FF;const wu=LG.map(l=>cx.measureText(l[1]).width/100);
+ for(let y=rh;y<H+rh;y+=rh)for(let x=-Math.random()*20;x<W;){
+  const j=Math.random()*LG.length|0,inside=x>ix&&x<ix+iw&&y>iy&&y<iy+ih;
+  const l=inside?Math.max(lumF(x+10,y-rh*.3),.08):.1,fs=rh*(.66+.34*l),w=wu[j]*fs;
+  if(inside||Math.random()>.4)words.push({t:LG[j][1],j,x,y,fs,l,w,inside});
+  x+=w+rh*.7;
+ }
+ $('#wc').textContent='words '+words.length.toLocaleString('en-US')+' · langs '+LG.length;
+}
+
+/* draw the words inside one rectangle as real text */
+function paint(g,x0,y0,x1,y1){
+ const seen=words.filter(w=>!(w.x>x1||w.x+w.w<x0||w.y-w.fs>y1||w.y+w.fs*.4<y0));
+ const text=(list,v)=>{g.fillStyle=`rgb(${v},${v},${Math.min(255,v+6)})`;for(const w of list){g.font=w.fs.toFixed(2)+'px '+FF;g.fillText(w.t,w.x,w.y)}};
+ /* outside the photo: dim words only */
+ g.save();g.beginPath();g.rect(0,0,W,H+rh);g.rect(ix,iy,iw,ih);g.clip('evenodd');text(seen.filter(w=>w.x<ix||w.x+w.w>ix+iw||w.y-w.fs<iy||w.y+w.fs*.4>iy+ih),38);g.restore();
+ /* inside the photo: bright words, shaded by the photo, cut exactly at its edges */
+ g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
+ text(seen.filter(w=>w.x<ix+iw&&w.x+w.w>ix),255);
+ g.globalCompositeOperation='multiply';g.drawImage(tone,ix,iy,iw,ih);g.restore();
+}
+
+function bake(){
+ pr=Math.min(vw*dpr*2/W,4096/Math.max(W,H),Math.sqrt((SMALL?5e6:11e6)/(W*H)));sharp=null;
+ base=mk(W*pr|0,H*pr|0);let b=base.getContext('2d');b.scale(pr,pr);b.fillStyle='#05070b';b.fillRect(0,0,W,H);paint(b,0,0,W,H);
+ wall=mk(base.width/2|0,base.height/2|0);b=wall.getContext('2d');b.scale(pr/2,pr/2);
+ for(let i=0,n=W*H/(SMALL?4600:2300)|0;i<n;i++){
+  const t=LG[Math.random()*LG.length|0][1],fs=rh*(3+Math.random()*6),h=HUES[Math.random()*9|0],c=`hsl(${h},${75+Math.random()*25}%,${58+Math.random()*22}%)`;
+  b.font=fs.toFixed(1)+'px '+FF;b.globalAlpha=.55+Math.random()*.45;b.fillStyle=c;b.shadowColor=c;b.shadowBlur=fs*pr*.22;
+  b.fillText(t,Math.random()*W*1.05-30,Math.random()*(H+30));
+ }
+}
+
+function mkStops(){
+ const P=(n,fx,fy,z)=>({n,x:ix+iw*fx,y:iy+ih*fy,z});
+ stops=[P('PORTRAIT',.5,.5,1)];
+ if(isDef)stops.push(P('EYE',.5,.37,3.4),P('LIPS',.52,.69,3.2),P('RING',.74,.77,3),P('HAIR',.23,.15,2.8));
+ else{ // strongest-detail spots of the uploaded photo
+  const s=iw/14,c=[];
+  for(let y=iy+s;y<iy+ih-s;y+=s/2)for(let x=ix+s;x<ix+iw-s;x+=s/2)
+   c.push({x,y,e:Math.abs(lumF(x+s/2,y)-lumF(x-s/2,y))+Math.abs(lumF(x,y+s/2)-lumF(x,y-s/2))});
+  c.sort((a,b)=>b.e-a.e);const pick=[];
+  for(const p of c){if(pick.length>3)break;if(pick.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>iw*.25))pick.push(p)}
+  pick.sort((a,b)=>a.y-b.y).forEach(p=>stops.push({n:'DETAIL',x:p.x,y:p.y,z:3}));
+ }
+ stops.push(P('WORD',.5,.52,6));
+ $('#chap').innerHTML=stops.map((s,i)=>`<button data-i="${i}">${s.n}</button>`).join('')+'<i id="prog"></i>';
+}
+
+function say(t){const e=$('#cap');e.classList.remove('on');clearTimeout(capT);capT=setTimeout(()=>{e.textContent=t;e.classList.add('on')},500)}
+function start(){
+ layout();bake();mkStops();$('#hint').style.display='none';
+ cam={x:W/2,y:H/2,z:1};tg={...cam};T=matchMedia('(prefers-reduced-motion:reduce)').matches?7:0;
+ tour=false;toured=false;ti=0;tt=0;capI=0;auto.on=true;$('#cap').classList.remove('on');
+}
+function clampTg(){tg.x=cl(tg.x,0,W);tg.y=cl(tg.y,0,H)}
+function zoomAt(mx,my,f){
+ const nz=cl(tg.z*f,1,6),k0=vw/W*tg.z,k1=vw/W*nz;
+ tg.x+=(mx-vw/2)/k0-(mx-vw/2)/k1;tg.y+=(my-vh/2)/k0-(my-vh/2)/k1;tg.z=nz;clampTg();
+}
+
+/* when zoomed in and nearly still, fade in crisp text */
+function crisp(s,ox,oy,dt){
+ const near=a=>a&&Math.hypot(a.x-cam.x,a.y-cam.y)*s<8&&Math.abs(a.z/cam.z-1)<.012;
+ if(T>4.6&&tg.z>1.25&&!pinch&&near(tg)&&(!sharp||sharp.x!==tg.x||sharp.y!==tg.y||sharp.z!==tg.z||sharp.cw!==cv.width||sharp.ch!==cv.height)){
+  const q=vw/W*tg.z,qx=vw/2-tg.x*q,qy=vh/2-tg.y*q;
+  layer.width=cv.width;layer.height=cv.height;const g=layer.getContext('2d');
+  g.fillStyle='#05070b';g.fillRect(0,0,cv.width,cv.height);g.setTransform(dpr*q,0,0,dpr*q,dpr*qx,dpr*qy);
+  paint(g,-qx/q,-qy/q,(vw-qx)/q,(vh-qy)/q);
+  sharp={x:tg.x,y:tg.y,z:tg.z,s:q,ox:qx,oy:qy,cw:cv.width,ch:cv.height};fade=0;
+ }
+ if(!near(sharp)){fade=0;return}
+ const k=s/sharp.s;fade=Math.min(1,fade+dt*5);
+ cx.save();cx.globalAlpha=fade;cx.drawImage(layer,dpr*(ox-sharp.ox*k),dpr*(oy-sharp.oy*k),cv.width*k,cv.height*k);cx.restore();
+}
+
+function draw(dt){
+ cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#05070b';cx.fillRect(0,0,cv.width,cv.height);
+ if(!base)return;
+ const s=vw/W*cam.z,ox=vw/2-cam.x*s,oy=vh/2-cam.y*s;
+ const put=(bm,a,z,blur)=>{if(a<.01)return;cx.save();cx.globalAlpha=a;if(!SMALL&&blur>.3)cx.filter=`blur(${blur.toFixed(1)}px)`;
+  cx.setTransform(dpr*s*z,0,0,dpr*s*z,dpr*(ox+W/2*s*(1-z)),dpr*(oy+H/2*s*(1-z)));cx.drawImage(bm,0,0,W,H);cx.restore()};
+ const bA=ease((T-2)/2.4);
+ put(wall,T<2.4?1:1-ease((T-2.4)/2.2),1+.05*T+ease((T-2.4)/2.2)*.7,0);
+ put(base,bA,1+(1-ease((T-2)/2.6))*1.1,(1-bA)*7);
+ crisp(s,ox,oy,dt);
+ if(T>4.4)lens(s,ox,oy,dt);else{$('#cur').style.opacity=0;$('#tip').style.opacity=0}
+}
+
+function lens(s,ox,oy,dt){
+ if(auto.on){const t=T*.8;auto.x=vw/2+Math.sin(t)*vw*.16;auto.y=vh/2+Math.cos(t*.77)*vh*.14}
+ const want=ptr.on?1:auto.on&&T>6.6?.9:0,tx=ptr.on?ptr.x:auto.x||0,ty=ptr.on?ptr.y:auto.y||0;
+ L.x+=(tx-L.x)*(1-Math.exp(-dt*18));L.y+=(ty-L.y)*(1-Math.exp(-dt*18));L.a+=(want-L.a)*(1-Math.exp(-dt*8));
+ const cur=$('#cur'),tip=$('#tip');cur.style.opacity=ptr.on?L.a:0;cur.style.transform=`translate(${L.x}px,${L.y}px)`;
+ if(L.a<.02){tip.style.opacity=0;return}
+ const Rp=ptr.touch?120:cl(Math.min(vw,vh)*.14,70,120),Rw=Rp/s,lx=(L.x-ox)/s,ly=(L.y-oy)/s;
+ cx.save();cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
+ let g=cx.createRadialGradient(lx,ly,0,lx,ly,Rw*1.1);
+ g.addColorStop(0,`rgba(5,7,11,${.92*L.a})`);g.addColorStop(.7,`rgba(5,7,11,${.6*L.a})`);g.addColorStop(1,'rgba(5,7,11,0)');
+ cx.fillStyle=g;cx.fillRect(lx-Rw*1.1,ly-Rw*1.1,Rw*2.2,Rw*2.2);
+ const gc=mode==0?'255,90,150':mode==1?'255,214,130':'255,150,110';
+ g=cx.createRadialGradient(lx,ly,0,lx,ly,Rw*1.3);g.addColorStop(0,`rgba(${gc},${.38*L.a})`);g.addColorStop(1,`rgba(${gc},0)`);
+ cx.globalCompositeOperation='lighter';cx.fillStyle=g;cx.fillRect(lx-Rw*1.3,ly-Rw*1.3,Rw*2.6,Rw*2.6);cx.globalCompositeOperation='source-over';
+ let best=null,bd=1e9;
+ for(const w of words){
+  const dx=w.x+w.w/2-lx,dy=w.y-w.fs*.35-ly;
+  if(Math.abs(dx)>Rw||Math.abs(dy)>Rw)continue;const d=Math.hypot(dx,dy);if(d>Rw)continue;
+  const f=1-d/Rw,e=f*f*(3-2*f)*L.a,k=1+1.7*e,px=lx+dx*(1+.55*e),py=ly+dy*(1+.55*e);
+  cx.fillStyle=(mode==0||(mode==2&&e<.5))?`hsla(${HUES[w.j%9]},95%,${52+22*e}%,${.45+.55*e})`:`hsla(${44+w.j%5*3},100%,${72+22*e}%,${.5+.5*e})`;
+  cx.font=(w.fs*k).toFixed(2)+'px '+FF;cx.fillText(w.t,px-w.w*k/2,py+w.fs*k*.35);
+  if(d<bd){bd=d;best=w}
+ }
+ cx.restore();
+ if(best&&bd<Rw*.4){tip.textContent=LG[best.j][0].toUpperCase()+' · '+best.t;
+  tip.style.transform=`translate(${Math.min(L.x+18,vw-tip.offsetWidth-8)}px,${Math.min(L.y+22,vh-90)}px)`;tip.style.opacity=L.a}
+ else tip.style.opacity=0;
+}
+
+function hud(){
+ const p=T<4.4?'ZOOM OUT ▸ gathering':'CURSOR ▸ '+['colour','shine','colour · shine'][mode];
+ if($('#ph').textContent!==p)$('#ph').textContent=p;
+ $('#zm').textContent='zoom '+cam.z.toFixed(1)+'×';
+ $('#tc').textContent=String(T/60|0).padStart(2,'0')+':'+String(T%60|0).padStart(2,'0');
+ const t=tour?'Stop tour':'Play tour';if($('#tr').textContent!==t)$('#tr').textContent=t;
+ document.querySelectorAll('#chap button').forEach((b,i)=>b.classList.toggle('on',tour&&i==ti));
+ const pg=$('#prog');if(pg&&tour)pg.style.width=((ti+cl(tt/3,0,1))/stops.length*100)+'%';
+}
+
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000||.016);last=now;
+ if(base){
+  T+=dt;
+  while(capI<CAPS.length&&T>=CAPS[capI][0])say(CAPS[capI++][1]);
+  if(T>7&&!toured&&!tour&&capI>=CAPS.length){tour=true;toured=true;ti=0;tt=0}
+  if(tour){tg={...stops[ti]};tt+=dt;if(tt>3){tt=0;if(++ti>=stops.length){tour=false;ti=0;const pg=$('#prog');if(pg)pg.style.width='100%';say('send this to the one you’d write it for 💗')}}}
+  const k=1-Math.exp(-dt*(tour?2.6:7));
+  cam.x+=(tg.x-cam.x)*k;cam.y+=(tg.y-cam.y)*k;cam.z*=Math.pow(tg.z/cam.z,k);
+  hud();
+ }
+ draw(dt);requestAnimationFrame(frame);
+}
+
+/* input: hover lens, wheel zoom, drag pan, pinch (touch) */
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});tour=false;auto.on=false;
+ if(e.pointerType!='mouse'){ptr.touch=true;ptr.on=pts.size==1;ptr.x=e.clientX;ptr.y=e.clientY}});
+cv.addEventListener('pointermove',e=>{
+ const p=pts.get(e.pointerId);
+ if(e.pointerType=='mouse'){ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;ptr.touch=false;auto.on=false}
+ else if(pts.size==1){ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true}
+ if(!p)return;
+ if(pts.size==2){
+  p.x=e.clientX;p.y=e.clientY;ptr.on=false;const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  if(pinch){zoomAt(m.x,m.y,d/pinch.d);const k=vw/W*tg.z;tg.x-=(m.x-pinch.m.x)/k;tg.y-=(m.y-pinch.m.y)/k;clampTg()}
+  pinch={d,m};return;
+ }
+ if(e.pointerType=='mouse'&&e.buttons&1){const k=vw/W*tg.z;tg.x-=(e.clientX-p.x)/k;tg.y-=(e.clientY-p.y)/k;clampTg()}
+ p.x=e.clientX;p.y=e.clientY;
+});
+const up=e=>{pts.delete(e.pointerId);pinch=null;if(e.pointerType!='mouse')ptr.on=false};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',e=>{if(e.pointerType=='mouse')ptr.on=false});
+cv.addEventListener('wheel',e=>{e.preventDefault();tour=false;zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*.0015))},{passive:false});
+cv.addEventListener('dblclick',e=>{tour=false;const z=tg.z>1.5?1/tg.z:3.2/tg.z;if(z<1)tg={x:W/2,y:H/2,z:1};else zoomAt(e.clientX,e.clientY,z)});
+$('#chap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;T=Math.max(T,7);capI=CAPS.length;tour=false;auto.on=false;tg={...stops[+b.dataset.i]}});
+$('#md').onclick=()=>{mode=(mode+1)%3;$('#md').textContent=MODES[mode]};
+$('#rp').onclick=()=>im&&start();
+
+/* tour, save, full screen, keyboard */
+function toggleTour(){
+ if(!base)return;
+ if(tour){tour=false;return}
+ T=Math.max(T,7);capI=CAPS.length;toured=true;auto.on=false;ptr.on=false;ti=0;tt=0;tour=true;
+}
+function save(){
+ if(!base)return;
+ const k=Math.min(3,Math.sqrt(14e6/(W*H))),c=mk(W*k|0,H*k|0),g=c.getContext('2d');
+ g.fillStyle='#05070b';g.fillRect(0,0,c.width,c.height);g.scale(k,k);paint(g,0,0,W,H);
+ g.font="italic 500 24px 'Cormorant Garamond',Georgia,serif";g.fillStyle='#ffb3cb';g.textAlign='right';g.shadowColor='#000';g.shadowBlur=12;
+ g.fillText($('#hd').textContent.trim(),W-16,H-16);
+ c.toBlob(b=>{
+  if(!b)return say('could not save the image');
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='love-letter.png';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);say('image saved');
+ });
+}
+function full(){
+ if(!document.fullscreenEnabled)return;
+ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+}
+$('#tr').onclick=toggleTour;$('#sv').onclick=save;$('#fs').onclick=full;
+if(!document.fullscreenEnabled)$('#fs').hidden=true;
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest('#hd,button,label'))return;
+ const k=e.key.toLowerCase(),d=60/tg.z;
+ if(k===' '){e.preventDefault();toggleTour()}
+ else if(k==='s')save();
+ else if(k==='f')full();
+ else if(k==='r')$('#rp').click();
+ else if(k==='0'){tour=false;tg={x:W/2,y:H/2,z:1}}
+ else if(k==='+'||k==='='){tour=false;zoomAt(vw/2,vh/2,1.4)}
+ else if(k==='-'){tour=false;zoomAt(vw/2,vh/2,1/1.4)}
+ else if(k.startsWith('arrow')){
+  e.preventDefault();tour=false;
+  tg.x+=k==='arrowleft'?-d:k==='arrowright'?d:0;tg.y+=k==='arrowup'?-d:k==='arrowdown'?d:0;clampTg();
+ }
+});
+
+/* upload: button, drag & drop */
+function load(f){if(!f||!f.type.startsWith('image/'))return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{im=i;isDef=false;start();URL.revokeObjectURL(u)};i.src=u}
+$('#f').onchange=e=>load(e.target.files[0]);
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+$('#bar label').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();$('#f').click()}};
+
+/* resize: ignore small height changes such as a phone's address bar */
+let rt,lw=innerWidth,lh=innerHeight;
+addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{
+ const big=innerWidth!=lw||Math.abs(innerHeight-lh)>lh*.2,oldH=H;fit();sharp=null;
+ if(!big){H=oldH;return}
+ lw=innerWidth;lh=innerHeight;if(im){layout();bake();mkStops();clampTg()}
+},200)});
+
+fit();requestAnimationFrame(frame);
+if(window.DEFAULT_PORTRAIT){const i=new Image();i.onload=()=>{im=i;isDef=true;start()};i.src=DEFAULT_PORTRAIT}
+else $('#hint').style.display='grid';
+</script>
+</body>
+</html>
