@@ -724,14 +724,42 @@ pad.oncontextmenu=e=>e.preventDefault();
 pad.onkeydown=pad.onkeyup=e=>{if(e.key===' ')pressed=e.type==='keydown'};
 $('#rv').onclick=beginHold;
 /* love link: a small copy of the photo travels inside the link, after the #, so no server stores it */
-$('#ln').onclick=async()=>{
- if(!im)return;
+function makeLink(){
+ let side=360,q=.6,url;
+ do{
+  const k=Math.min(1,side/Math.max(im.width,im.height)),c=mk(Math.round(im.width*k),Math.round(im.height*k)),g=c.getContext('2d');
+  g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  const pic=c.toDataURL('image/jpeg',q).split(',')[1].replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  url=location.href.split('#')[0]+'#'+new URLSearchParams({o:occ,n:$('#nm').value,m:$('#ms').value,i:pic});
+  side*=.85;q=Math.max(.4,q-.04);
+ }while(url.length>16000&&side>150); /* shrink until the link is a manageable size */
+ return url;
+}
+function showLink(url){
+ $('#lk')?.remove();
+ const box=document.createElement('div');box.id='lk';
+ box.style.cssText='position:fixed;inset:0;z-index:30;display:grid;place-content:center;gap:10px;padding:20px;background:rgba(0,0,0,.85)';
+ const style='font:italic 500 18px var(--serif);color:var(--cream);background:var(--panel);border:1px solid var(--gold);border-radius:999px;padding:9px 20px;cursor:pointer';
+ const t=document.createElement('textarea');t.readOnly=true;t.value=url;t.rows=4;
+ t.style.cssText='width:min(420px,88vw);background:var(--panel);color:var(--cream);border:1px solid var(--gold);border-radius:12px;padding:10px;font:11px monospace;word-break:break-all';
+ box.append(t);
+ const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.style.cssText=style;b.onclick=()=>fn(b);box.append(b)};
+ button('Copy link',async b=>{
+  try{await navigator.clipboard.writeText(url);b.textContent='Copied ✓'}
+  catch(e){t.focus();t.select();b.textContent=document.execCommand('copy')?'Copied ✓':'Select the text above and copy it'}
+ });
+ if(navigator.share)button('Share…',async b=>{
+  try{await navigator.share({url})}
+  catch(e){if(e.name!=='AbortError')b.textContent='Share failed, use Copy link'}
+ });
+ button('Close',()=>box.remove());
+ document.body.append(box);
+}
+$('#ln').onclick=()=>{
+ if(!im)return say('add your photo first');
  if(!location.protocol.startsWith('http'))return say('put the page online first, then make the link');
- const k=Math.min(1,420/Math.max(im.width,im.height)),c=mk(im.width*k|0,im.height*k|0);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- const pic=c.toDataURL('image/jpeg',.62).split(',')[1].replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
- const url=location.href.split('#')[0]+'#'+new URLSearchParams({o:occ,n:$('#nm').value,m:$('#ms').value,i:pic});
- try{if(navigator.share)await navigator.share({url});else{await navigator.clipboard.writeText(url);say('link copied')}}
- catch(e){if(e.name!=='AbortError')say('could not share the link on this browser')}
+ $('#cap').classList.remove('on');$('#ded').hidden=true;
+ showLink(makeLink());
 };
 (function openGift(){
  const p=new URLSearchParams(location.hash.slice(1)),pic=p.get('i');if(!pic||!/^[\w-]+$/.test(pic))return;
