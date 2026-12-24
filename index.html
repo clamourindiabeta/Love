@@ -583,15 +583,39 @@ const OCC={
  distance:['Long distance','#8fc7ff','#c7b5ff',[200,215,230,245,260,275,290,190,320],'across every mile…','…you are still right here.',['Miles apart, and still…','…you are all I see.','I miss these eyes.','I miss this smile.','Hold on to what we promised.','Soon, close enough to touch.','Distance changes nothing.']]};
 let occ='love',holding=false,pressed=false,held=0,wantHold=false;
 for(const k in OCC)$('#oc').add(new Option(OCC[k][0],k));
+/* swap only the background colour: no words are redrawn */
+function recolor(c,from,to){
+ const g=c.getContext('2d');g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.shadowColor='transparent';
+ for(const [op,col] of [['difference',from],['lighter',to]]){g.globalCompositeOperation=op;g.fillStyle=col;g.fillRect(0,0,c.width,c.height)}
+ g.restore();
+}
+/* repaint the particle wall a few words per frame, so the page never freezes */
+let wallJob=0;
+function rewall(){
+ const job=++wallJob,owner=base,c=mk(wall.width,wall.height),g=c.getContext('2d'),k=SMALL?.5:pr/2;g.scale(k,k);
+ let left=SMALL?260:W*H/2300|0;
+ (function step(){
+  if(job!==wallJob||owner!==base)return;
+  const t0=performance.now();
+  while(left>0&&performance.now()-t0<6){
+   left--;const fs=rh*(SMALL?4+Math.random()*7:3+Math.random()*6),col=`hsl(${HUES[Math.random()*9|0]},85%,68%)`;
+   g.font=fs.toFixed(1)+'px '+FF;g.fillStyle=col;
+   if(!SMALL){g.globalAlpha=.55+Math.random()*.45;g.shadowColor=col;g.shadowBlur=fs*pr*.22}
+   g.fillText(LG[Math.random()*LG.length|0][1],Math.random()*W*1.05-30,Math.random()*(H+30));
+  }
+  if(left>0)requestAnimationFrame(step);else{wall=c;drawn=''}
+ })();
+}
 function theme(k){
  if(!OCC[k])return;occ=k;const [,c1,c2,hues,a,b,story]=OCC[k];$('#oc').value=k;
  document.documentElement.style.setProperty('--rose',c1);document.documentElement.style.setProperty('--gold',c2);
  HUES.splice(0,9,...hues);
  const [bg,panel,tint]={love:['#0e080b','#1e1016','#ffd6df'],birthday:['#120b04','#261808','#ffdca8'],anniversary:['#140407','#2b0a10','#ffbcc4'],mother:['#100a12','#231427','#ffd4ec'],distance:['#040a16','#0b1830','#c4ddff']}[k];
- BG=bg;PAL=PALS[k];BGR=[1,3,5].map(i=>parseInt(bg.slice(i,i+2),16)).join();
- const root=document.documentElement.style;root.setProperty('--bg',bg);root.setProperty('--panel',panel);CAPS[0][1]=a;CAPS[1][1]=b;STORY.splice(0,7,...story);if(base){bake();prep(stops[0].w);drawn=''}
+ const oldBG=BG;BG=bg;PAL=PALS[k];BGR=[1,3,5].map(i=>parseInt(bg.slice(i,i+2),16)).join();
+ if(base){recolor(base,oldBG,bg);if(hd)recolor(hd,oldBG,bg);tiles.clear();rewall()}
+ const root=document.documentElement.style;root.setProperty('--bg',bg);root.setProperty('--panel',panel);CAPS[0][1]=a;CAPS[1][1]=b;STORY.splice(0,7,...story);drawn=''
 }
-$('#oc').onchange=e=>{cv.style.opacity=0;setTimeout(()=>{theme(e.target.value);duo=null;$('#duo').hidden=true;requestAnimationFrame(()=>cv.style.opacity=1);say(CAPS[1][1]);setTimeout(()=>$('#cap').classList.remove('on'),2500)},260)};
+$('#oc').onchange=e=>{cv.style.opacity=0;setTimeout(()=>{theme(e.target.value);duo=null;$('#duo').hidden=true;requestAnimationFrame(()=>cv.style.opacity=1);say(CAPS[1][1]);setTimeout(()=>$('#cap').classList.remove('on'),2500)},60)};
 /* big bang: words burst from one point, then spiral into the face */
 let bits=[],stars=[],sprites=[],spin=0,shown=0;
 const smooth=x=>{x=cl(x,0,1);return x*x*x*(x*(x*6-15)+10)};
