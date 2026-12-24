@@ -114,7 +114,6 @@ html,body{height:100%;background:var(--bg);color:var(--cream);overflow:hidden;fo
   <button id="tr">Play edit</button>
   <button id="pt">Portrait</button>
   <button id="mu">♪ Music</button>
-  <button id="md" hidden>Colour + shine</button>
   <button id="dd">Personalise</button>
   <button id="sv">Save image</button>
   <button id="vd">Save edit</button>
@@ -483,7 +482,7 @@ cv.addEventListener('pointerdown',e=>{
  pos[n]=[cl(((e.clientX-vw/2)/s+cam.x-ix)/iw,0,1),cl(((e.clientY-vh/2)/s+cam.y-iy)/ih,0,1)];
  const i=aim;mkStops();go([stops[i]]);
 });
-$('#md').onclick=()=>{mode=(mode+1)%3;$('#md').textContent=MODES[mode]};
+
 $('#pt').onclick=()=>{if(base){go([stops[1]]);$('#cap').classList.remove('on')}};
 /* music: two set songs plus the visitor's own. Picked files are decoded in memory,
    so they also play where file links are blocked. */
@@ -1120,7 +1119,7 @@ video=function(){
 };
 $('#vd').onclick=video;$('#dv').onclick=video;
 </script>
-<style>#md{display:none!important}
+<style>
 @media(max-width:600px){#bar{display:flex;flex-wrap:wrap;justify-content:center}#bar button{flex:0 0 calc(25% - 5px)}}</style>
 </body>
 </html>
