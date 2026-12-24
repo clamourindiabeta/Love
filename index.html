@@ -111,13 +111,13 @@ html,body{height:100%;background:var(--bg);color:var(--cream);overflow:hidden;fo
 <div id="hint"><label id="drop" for="f" tabindex="0"><span>♡</span><strong>Drop a photo of<br>someone you love</strong><small>or tap to choose from your device</small></label><label id="ok"><input type="checkbox" id="agree"> I am 18 years old or older and have permission to use this image.</label></div>
 <div id="bar">
   <button id="up">Upload photo</button>
-  <button id="tr">Play tour</button>
+  <button id="tr">Play edit</button>
   <button id="pt">Portrait</button>
   <button id="mu">♪ Music</button>
-  <button id="md">Colour + shine</button>
-  <button id="dd">Gift</button>
-  <button id="sv">Save story</button>
-  <button id="vd">Save video</button>
+  <button id="md" hidden>Colour + shine</button>
+  <button id="dd">Personalise</button>
+  <button id="sv">Save image</button>
+  <button id="vd">Save edit</button>
 </div>
 <input id="f" type="file" accept="image/*" hidden>
 <div id="mp" hidden>
@@ -418,7 +418,7 @@ function hud(){
  if($('#ph').textContent!==p)$('#ph').textContent=p;
  $('#zm').textContent='zoom '+cam.z.toFixed(1)+'×';
  $('#tc').textContent=String(T/60|0).padStart(2,'0')+':'+String(T%60|0).padStart(2,'0');
- const t=tour&&q===stops?'Stop tour':'Play tour';if($('#tr').textContent!==t)$('#tr').textContent=t;
+ const t=tour&&q===stops?'Stop edit':'Play edit';if($('#tr').textContent!==t)$('#tr').textContent=t;
  document.querySelectorAll('#chap button').forEach((b,i)=>b.classList.toggle('on',tour&&q===stops&&i==ti));
  const pg=$('#prog');if(pg&&tour&&q===stops)pg.style.width=((ti+cl(tt/DUR[ti],0,1))/stops.length*100)+'%';
 }
@@ -910,7 +910,7 @@ function reportButton(slug){
  }catch(e){$('#load').classList.remove('on');say('this love link is not available')}
 })();
 $('#sv').onclick=save;$('#vd').onclick=video;$('#ln').onclick=shortLink;
-el('button',{id:'dv',textContent:'Save video',onclick:video},$('#duo'));
+el('button',{id:'dv',textContent:'Save edit',onclick:video},$('#duo'));
 </script>
 <script>
 /* one colour layer over the whole screen (canvas colour is kept for video recording) */
@@ -1055,17 +1055,15 @@ db?.auth.onAuthStateChange((event,session)=>showAccount(session));
 </style>
 <footer id="note">Lovematrix can make mistakes.</footer>
 <script>
-/* 1. downloads start on their own */
-function download(url,name){const a=el('a',{href:url,download:name},document.body);a.click();a.remove()}
+/* 1. downloads: a real link the person taps, so browsers do not block repeats */
 result=function(blob,name,after){
  let kept=false;const keep=()=>{if(kept||!after)return;kept=true;setTimeout(after,1500)};
  const url=URL.createObjectURL(blob),{card}=sheet('Ready',()=>setTimeout(()=>URL.revokeObjectURL(url),60000));
  el(blob.type.startsWith('video')?'video':'img',{src:url,controls:true,playsInline:true},card);
- el('button',{textContent:'Download again',onclick:()=>{download(url,name);keep()}},card);
+ el('a',{href:url,download:name,textContent:blob.type.startsWith('video')?'Download video':'Download image',onclick:keep},card);
  const file=new File([blob],name,{type:blob.type});
  if(navigator.canShare?.({files:[file]}))el('button',{textContent:'Share or save…',onclick:()=>{keep();navigator.share({files:[file]}).catch(()=>{})}},card);
  el('p',{textContent:'Nothing saved? Use Share or save, or open this page in Chrome or Safari.'},card);
- download(url,name);keep();
 };
 
 /* 2. video: unlock sound on the tap, never hang, always finish */
@@ -1122,5 +1120,7 @@ video=function(){
 };
 $('#vd').onclick=video;$('#dv').onclick=video;
 </script>
+<style>#md{display:none!important}
+@media(max-width:600px){#bar{display:flex;flex-wrap:wrap;justify-content:center}#bar button{flex:0 0 calc(25% - 5px)}}</style>
 </body>
 </html>
