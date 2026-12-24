@@ -223,9 +223,12 @@ function makeTone(gain){
  const blur=div=>{const a=mk(Math.max(1,w/div|0),Math.max(1,h/div|0));a.getContext('2d').drawImage(full,0,0,a.width,a.height);
   const b=mk(w,h),g=b.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(a,0,0,w,h);return read(b)};
  const out=fg.getImageData(0,0,w,h),d=out.data,fine=blur(4),wide=blur(28),Y=(a,i)=>a[i]*.3+a[i+1]*.6+a[i+2]*.1;
+ const hist=new Array(256).fill(0);let total=0;for(let i=0;i<d.length;i+=4){const v=Y(d,i)|0;hist[v]++;total+=v}
+ const n=d.length/4,pct=p=>{let c=0,v=0;while(v<255&&(c+=hist[v])<n*p)v++;return v};
+ const lo=pct(.01),span=Math.max(60,pct(.99)-lo),gam=cl(Math.log(.45)/Math.log(cl((total/n-lo)/span,.05,.95)),.7,1.4);
  for(let i=0;i<d.length;i+=4){
-  const v=Y(d,i),e=v+(v-Y(fine,i))*.9+(v-Y(wide,i))*.55;
-  d[i]=d[i+1]=d[i+2]=255*Math.pow(cl(e*gain/255,0,1),1.15)+14;d[i+3]=255;
+  const v=Y(d,i),e=v+(v-Y(fine,i))*.7+(v-Y(wide,i))*.35;
+  d[i]=d[i+1]=d[i+2]=240*Math.pow(cl((e-lo)/span,0,1),gam)+15;d[i+3]=255;
  }
  fg.putImageData(out,0,0);tone=full;
 }
@@ -240,7 +243,7 @@ function layout(){
  const gain=cl(.42/(sum/n/255/(iw*ih/(W*H))),.7,2.4);
  lumF=(x,y)=>{x=x/2|0;y=y/2|0;if(x<0||y<0||x>=gw||y>=gh)return 0;const i=(y*gw+x)*4;return cl((d[i]*.3+d[i+1]*.6+d[i+2]*.1)/255*gain,0,1)};
  makeTone(gain);
- rh=Math.sqrt(iw*ih/(5.7*(SMALL?7000:14000)));words=[];
+ rh=Math.sqrt(iw*ih/(5.7*(SMALL?5500:10000)));words=[];
  cx.font='100px '+FF;const wu=LG.map(l=>cx.measureText(l[1]).width/100);
  for(let y=rh;y<H+rh;y+=rh)for(let x=-Math.random()*20;x<W;){
   const j=Math.random()*LG.length|0,inside=x>ix&&x<ix+iw&&y>iy&&y<iy+ih;
@@ -261,7 +264,7 @@ function paint(g,x0,y0,x1,y1){
  g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
  text(seen.filter(w=>w.x<ix+iw&&w.x+w.w>ix),255);
  g.globalCompositeOperation='multiply';g.drawImage(tone,ix,iy,iw,ih);
- g.globalCompositeOperation='lighter';g.globalAlpha=.3;g.drawImage(tone,ix,iy,iw,ih);g.restore();
+ g.globalCompositeOperation='lighter';g.globalAlpha=.12;g.drawImage(tone,ix,iy,iw,ih);g.restore();
 }
 
 function bake(lite){
@@ -721,17 +724,28 @@ async function need(action){
  if(data.session)return action().catch(e=>say(e.message||'something went wrong'));
  pending=action;login();
 }
-function login(){
- const {card,close}=sheet('Sign in to save and share');
- const mail=el('input',{type:'email',placeholder:'Email',autocomplete:'email'},card);
- const pass=el('input',{type:'password',placeholder:'Password (8 characters or more)',autocomplete:'current-password'},card);
- const note=el('p',{}),back=location.origin+location.pathname;
- const button=(label,fn)=>el('button',{textContent:label,onclick:async()=>{note.textContent='Please wait…';try{await fn()}catch(e){note.textContent=/fetch/i.test(e.message)?'Cannot reach the server. Check your internet, ad blocker or try another network.':e.message}}},card);
+function login(signup){
+ const {card,close}=sheet(signup?'Create your account':'Log in');
+ const form=el('form',{},card);form.style.cssText='display:grid;gap:10px';
+ const field=p=>el('input',{required:true,...p},form);
+ const name=signup&&field({placeholder:'Name',autocomplete:'name',maxLength:40});
+ const mail=field({type:'email',placeholder:'Email',autocomplete:'email'});
+ const pass=field({type:'password',placeholder:signup?'Password (8 characters or more)':'Password',minLength:signup?8:1,autocomplete:signup?'new-password':'current-password'});
+ const go=el('button',{textContent:signup?'Sign up':'Log in'},form),note=el('p',{}),back=location.origin+location.pathname;
+ const run=async fn=>{note.textContent='Please wait…';go.disabled=true;
+  try{await fn()}catch(e){note.textContent=/fetch/i.test(e.message)?'Cannot reach the server. Check your internet and try again.':e.message}go.disabled=false};
  const done=()=>{close();const a=pending;pending=null;if(a)need(a)};
- button('Log in',async()=>{const {error}=await db.auth.signInWithPassword({email:mail.value,password:pass.value});if(error)throw error;done()});
- button('Create account',async()=>{const {data,error}=await db.auth.signUp({email:mail.value,password:pass.value,options:{emailRedirectTo:back}});if(error)throw error;
-  if(data.session)done();else note.textContent='Check your email to confirm, then log in here.'});
- button('Forgot password',async()=>{const {error}=await db.auth.resetPasswordForEmail(mail.value,{redirectTo:back});if(error)throw error;note.textContent='Check your email for the reset link.'});
+ form.onsubmit=e=>{e.preventDefault();run(async()=>{
+  const {data,error}=signup?await db.auth.signUp({email:mail.value,password:pass.value,options:{data:{name:name.value.trim()},emailRedirectTo:back}})
+   :await db.auth.signInWithPassword({email:mail.value,password:pass.value});
+  if(error)throw error;
+  if(data.session)done();else note.textContent='Check your email to confirm, then log in.';
+ })};
+ const link=(text,fn)=>{const x=el('button',{type:'button',textContent:text,onclick:fn},card);x.style.cssText='border:0;background:none;text-decoration:underline;font-size:16px;padding:2px'};
+ if(!signup)link('Forgot password?',()=>run(async()=>{
+  if(!mail.value)throw new Error('Type your email first.');
+  const {error}=await db.auth.resetPasswordForEmail(mail.value,{redirectTo:back});if(error)throw error;note.textContent='Check your email for the reset link.'}));
+ link(signup?'Already have an account? Log in':'Don’t have an account? Sign up',()=>login(!signup));
  card.append(note);
 }
 db?.auth.onAuthStateChange(event=>{
@@ -765,12 +779,13 @@ function record(){
   return data.slug;
  })().catch(e=>{delete mine[key];throw e});
 }
-function result(blob,name){
+function result(blob,name,after){
+ let kept=false;const keep=()=>{if(kept||!after)return;kept=true;setTimeout(after,1500)};
  const url=URL.createObjectURL(blob),{card}=sheet('Ready',()=>URL.revokeObjectURL(url));
  el(blob.type.startsWith('video')?'video':'img',{src:url,controls:true,playsInline:true},card);
- el('a',{href:url,download:name,textContent:'Download'},card);
+ el('a',{href:url,download:name,textContent:'Download',onclick:keep},card);
  const file=new File([blob],name,{type:blob.type});
- if(navigator.canShare?.({files:[file]}))el('button',{textContent:'Share…',onclick:()=>navigator.share({files:[file]}).catch(()=>{})},card);
+ if(navigator.canShare?.({files:[file]}))el('button',{textContent:'Share…',onclick:()=>{keep();navigator.share({files:[file]}).catch(()=>{})}},card);
 }
 function save(){
  if(!base)return say('add your photo first');
@@ -783,8 +798,7 @@ function save(){
   lines(g,'LoveMatrix',540,120,1000,64,'#d9b37a');
   lines(g,who(),540,1660,940,64,'#f8ece6');lines(g,$('#ms').value.trim(),540,1735,940,44,'#f2a0b5');
   lines(g,$('#hd').textContent.trim(),540,1870,1000,32,'#a8919a');
-  result(await toBlob(c,'image/png'),'lovematrix-story.png');hideCap(100);
-  record().catch(e=>say(e.message));
+  result(await toBlob(c,'image/png'),'lovematrix-story.png',()=>record().catch(e=>say(e.message)));hideCap(100);
  });
 }
 function shortLink(){
@@ -828,7 +842,7 @@ async function film(){
   r.onstop=()=>{rec=null;shield.remove();if(out)gain.disconnect(out);stream.getTracks().forEach(x=>x.stop());
    const mime=(r.mimeType||type||'video/webm').split(';')[0];
    if(!parts.length)return say('the recording was empty, please try again');
-   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'));record().catch(()=>{})};
+   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>record().catch(()=>{}))};
   const shot=now=>{
    if(rec!==r||r.state!=='recording')return;
    const k=Math.max(720/vw,Math.min(720/(iw*vw/W),1280/(vh*.6))),w=vw*k,h=vh*k;
@@ -845,7 +859,7 @@ async function film(){
 
 /* ===== smoothness: draw the close-up and the glowing word from ready-made bitmaps ===== */
 function makeTile(w,z){
- const rw=W/z*1.15,rh2=rw*vh/vw,k=Math.min(cv.width,1600)/rw,c=mk(rw*k|0,rh2*k|0),g=c.getContext('2d');
+ const rw=W/z*1.15,rh2=rw*vh/vw,k=Math.min(cv.width*1.15,4096)/rw,c=mk(rw*k|0,rh2*k|0),g=c.getContext('2d');
  const x=w.x+w.w/2-rw/2,y=w.y-w.fs*.35-rh2/2;
  g.fillStyle=BG;g.fillRect(0,0,c.width,c.height);g.scale(k,k);g.translate(-x,-y);if(im.made)g.drawImage(im,ix,iy,iw,ih);else paint(g,x,y,x+rw,y+rh2);
  return {c,x,y,w:rw,h:rh2,word:w};
@@ -904,52 +918,92 @@ const tint=document.createElement('div');
 tint.style.cssText='position:fixed;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:0;background-size:200% 100%;animation:tintSlide 4.8s ease-in-out infinite alternate';
 cv.after(tint);
 document.head.append(Object.assign(document.createElement('style'),{textContent:'@keyframes tintSlide{to{background-position:100% 0}}'}));
-const grade0=grade;let shownColors='';
+const grade0=grade;let shownColors='',want=0,level=0;
+(function fadeTint(){level+=(want-level)*.07;tint.style.opacity=level<.01?0:level;requestAnimationFrame(fadeTint)})();
 grade=a=>{
  if(rec)return grade0(a);
  if(a<=0)return;
  const c=PAL[mode==1?4:3].join();
  if(c!==shownColors){shownColors=c;tint.style.backgroundImage=`linear-gradient(115deg,${c})`}
- tint.style.opacity=a*.9;
+ want=a*.9;
 };
 
-/* ready-made sharp pictures at several depths for every tour stop, so nothing heavy runs while zooming */
-let tiles=[];
-const prep0=prep;
-prep=w=>{
- prep0(w);mid=near=null;
- const word={x:w.x+w.w/2,y:w.y-w.fs*.35,w:0,fs:0},end=cl(.55*W/w.w,8,30),list=[];
- for(const z of [4,8,16])if(z<end*.8)list.push([word,z]);
- list.push([word,end]);
- const q0=[['EYE',3.6],['LIPS',3.4],['RING',3.2],['HAIR',2.8]];
- for(const [n,z] of q0)list.push([{x:ix+iw*pos[n][0],y:iy+ih*pos[n][1],w:0,fs:0},SMALL?1+(z-1)*.6:z]);
- tiles=list.sort((a,b)=>a[1]-b[1]).map(([p,z])=>({...makeTile(p,z),z}));
+/* sharp map-style tiles, drawn a few at a time and ahead of where the camera is heading */
+const tiles=new Map(),TS=512,MAX=SMALL?70:180;
+let lastTz=1,zoomDir=1;
+prep=()=>{
+ const k=Math.min(8,Math.sqrt((SMALL?6e6:14e6)/(iw*ih))),c=mk(iw*k|0,ih*k|0),g=c.getContext('2d');
+ g.fillStyle=BG;g.fillRect(0,0,c.width,c.height);g.scale(k,k);g.translate(-ix,-iy);
+ if(im.made)g.drawImage(im,ix,iy,iw,ih);else paint(g,ix,iy,ix+iw,iy+ih);
+ hd=c;mid=near=null;tiles.clear();
 };
-const sharp0=sharpView;
-sharpView=(s,ox,oy)=>{
- sharp0(s,ox,oy);
- cx.save();cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
- const soft=Math.min(60,vw*.06);
- for(const t of tiles){
-  /* fade by depth and by distance from the picture edge, so it never pops in */
-  const edge=Math.min(-ox/s-t.x,t.x+t.w-(vw-ox)/s,-oy/s-t.y,t.y+t.h-(vh-oy)/s)*s;
-  const a=ease(edge/soft)*ease((cam.z/t.z-.7)/.3);
-  if(a>0){cx.globalAlpha=a;cx.drawImage(t.c,t.x,t.y,t.w,t.h)}
+crisp=()=>{};
+const levelOf=z=>cl(Math.ceil(Math.log2(z)-.25),1,5);
+const sizeOf=l=>TS/(vw/W*dpr*2**l);
+/* every tile that covers one camera view */
+function cells(v,l,out){
+ const size=sizeOf(l),hw=W/v.z/2,hh=hw*vh/vw;
+ for(let j=Math.floor((v.y-hh)/size);j<=Math.floor((v.y+hh)/size);j++)
+  for(let i=Math.floor((v.x-hw)/size);i<=Math.floor((v.x+hw)/size);i++)
+   if((i+1)*size>ix&&i*size<ix+iw&&(j+1)*size>iy&&j*size<iy+ih)out.push([l,i,j]);
+}
+function wanted(){
+ const out=[],see=v=>{if(v.z>1.3)cells(v,levelOf(v.z),out)};
+ see(cam);
+ if(tour&&q[ti]){
+  const b=q[ti],z=SMALL&&b.z<6?1+(b.z-1)*.6:b.z;
+  if(from)for(const p of [.5,.8]){const nz=from.z*Math.pow(z/from.z,p),m=Math.abs(z-from.z)>.1?(1/nz-1/from.z)/(1/z-1/from.z):p;see({x:from.x+(b.x-from.x)*m,y:from.y+(b.y-from.y)*m,z:nz})}
+  see({x:b.x,y:b.y,z});if(q[ti+1])see(q[ti+1]);
+ }else{
+  if(Math.abs(tg.z-lastTz)>.001){zoomDir=tg.z>lastTz?1:-1;lastTz=tg.z}
+  see(tg);see({x:tg.x,y:tg.y,z:cl(tg.z*(zoomDir>0?2:.5),1,30)});
+  if(tg.z<1.4&&stops.length)for(const b of stops)see(b);
  }
- cx.globalAlpha=1;
- if(cam.z>7)loveFx(stops[0].w,cl((cam.z-7)/5,0,1),false);
+ return out;
+}
+function render([l,i,j]){
+ const size=sizeOf(l),k=TS/size,pad=1/k,c=mk(TS+2,TS+2),g=c.getContext('2d'),x=i*size-pad,y=j*size-pad,w=size+2*pad;
+ g.fillStyle=BG;g.fillRect(0,0,c.width,c.height);g.scale(k,k);g.translate(-x,-y);
+ g.beginPath();g.rect(x,y,w,w);g.clip();paint(g,x,y,x+w,y+w);
+ return {c,x,y,w};
+}
+function pump(){
+ requestAnimationFrame(pump);
+ if(!base||!hd||loading||holding||duo||im.made||T<2)return;
+ const start=performance.now();
+ for(const cell of wanted().slice(0,MAX)){
+  const key=cell.join();
+  if(tiles.has(key)){const t=tiles.get(key);tiles.delete(key);tiles.set(key,t);continue}
+  tiles.set(key,render(cell));drawn='';
+  if(tiles.size>MAX)tiles.delete(tiles.keys().next().value);
+  if(performance.now()-start>6)break;
+ }
+}
+requestAnimationFrame(pump);
+sharpView=(s,ox,oy)=>{
+ cx.save();cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);
+ if(cam.z>1.2&&hd){cx.globalAlpha=cl((cam.z-1.2)/.4,0,1);cx.drawImage(hd,ix,iy,iw,ih)}
+ if(cam.z>1.3&&!im.made){
+  const top=levelOf(cam.z);
+  for(let l=Math.max(1,top-2);l<=top;l++){
+   const view=[];cells(cam,l,view);cx.globalAlpha=cl((cam.z-1.3)/.3,0,1);
+   for(const cell of view){const t=tiles.get(cell.join());if(t)cx.drawImage(t.c,t.x,t.y,t.w,t.w)}
+  }
+ }
  cx.restore();
+ grade(ease((cam.z-5)/6));
+ if(cam.z>7){cx.save();cx.setTransform(dpr*s,0,0,dpr*s,dpr*ox,dpr*oy);loveFx(stops[0].w,cl((cam.z-7)/5,0,1),false);cx.restore()}
 };
 
 /* cursor lens during the tour, with a clear hole in the colour layer */
 const draw0=draw;
 draw=dt=>{
- tint.style.opacity=0;
+ want=0;
  const touring=tour&&!holding&&!duo&&T>4.4;
  if(touring)auto.on=!ptr.on;
  draw0(dt);
  if(touring)$('#cur').style.opacity=L.a;
- tint.style.maskImage=!holding&&!duo&&L.a>.05&&(touring||ptr.on)?`radial-gradient(circle at ${L.x}px ${L.y}px,transparent 60px,#000 150px)`:'none';
+ tint.style.maskImage=!holding&&!duo&&L.a>.05&&(touring||ptr.on)?`radial-gradient(circle at ${L.x}px ${L.y}px,rgba(0,0,0,${1-L.a}) 40px,#000 150px)`:'none';
 };
 </script>
 <script>
@@ -966,17 +1020,32 @@ const TRANSLATE_URL='https://script.google.com/macros/s/AKfycbxkiHsbcJdPJUJ9TShD
 async function useWords(){
  const text=$('#tx').value.trim();$('#ded').hidden=true;
  if(!text||/^i love you$/i.test(text))return setWords(ORIG);
- let list=null,why='no translation address';
- if(TRANSLATE_URL)try{
+ try{
   say('translating, this can take a minute…');
   const data=await(await fetch(TRANSLATE_URL+'?text='+encodeURIComponent(text))).json();
-  if(data.translations?.length===LG.length)list=data.translations;else why=data.error||'unexpected reply';
- }catch(e){console.error(e);why='could not reach the script, check that access is Anyone'}
- setWords(list||LG.map(()=>text));
- say(list?'your words, in every language':'not translated: '+why);hideCap(list?3000:9000);
+  if(data.translations?.length!==LG.length)throw new Error(data.error||'bad reply');
+  setWords(data.translations);say('your words, in every language');hideCap(3000);
+ }catch(e){console.warn(e);say('Too much translation traffic right now. Please come back later.');hideCap(6000)}
 }
 $('#mk').onclick=useWords;
 $('#tx').onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();useWords()}};
+</script>
+<style>#acct{position:fixed;right:14px;top:calc(14px + env(safe-area-inset-top));z-index:11;display:flex;align-items:center;justify-content:center;min-width:40px;height:40px;padding:0 10px;font:italic 500 17px var(--serif);color:var(--cream);background:var(--panel);border:1px solid var(--gold);border-radius:999px;cursor:pointer}#rep{top:64px}</style>
+<script>
+/* account button: person icon when signed out, "Log out" when signed in */
+const acct=el('button',{id:'acct',type:'button'},document.body);
+const ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+function showAccount(session){
+ if(session){acct.textContent='Log out';acct.title=session.user.email;acct.setAttribute('aria-label','Log out')}
+ else{acct.innerHTML=ICON;acct.title='Log in';acct.setAttribute('aria-label','Log in')}
+ acct.onclick=async()=>{
+  if(!session){pending=null;return db?login():say('sign in is unavailable right now, please reload')}
+  const {error}=await db.auth.signOut({scope:'local'});
+  say(error?error.message:'you are logged out');hideCap(2500);
+ };
+}
+showAccount(null);
+db?.auth.onAuthStateChange((event,session)=>showAccount(session));
 </script>
 </body>
 </html>
