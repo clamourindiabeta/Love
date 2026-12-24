@@ -1047,5 +1047,80 @@ function showAccount(session){
 showAccount(null);
 db?.auth.onAuthStateChange((event,session)=>showAccount(session));
 </script>
+<!-- LoveMatrix fixes: paste this whole block just above </body> -->
+<style>
+#chap{bottom:calc(14px + env(safe-area-inset-bottom))}
+#chap button{padding-top:3px;padding-bottom:5px}
+#note{position:fixed;left:0;right:0;bottom:calc(2px + env(safe-area-inset-bottom));text-align:center;font-size:9px;line-height:11px;color:#a8919a;text-shadow:0 0 3px #000,0 0 8px #000;pointer-events:none}
+</style>
+<footer id="note">Lovematrix can make mistakes.</footer>
+<script>
+/* 1. downloads start on their own */
+function download(url,name){const a=el('a',{href:url,download:name},document.body);a.click();a.remove()}
+result=function(blob,name,after){
+ let kept=false;const keep=()=>{if(kept||!after)return;kept=true;setTimeout(after,1500)};
+ const url=URL.createObjectURL(blob),{card}=sheet('Ready',()=>setTimeout(()=>URL.revokeObjectURL(url),60000));
+ el(blob.type.startsWith('video')?'video':'img',{src:url,controls:true,playsInline:true},card);
+ el('button',{textContent:'Download again',onclick:()=>{download(url,name);keep()}},card);
+ const file=new File([blob],name,{type:blob.type});
+ if(navigator.canShare?.({files:[file]}))el('button',{textContent:'Share or save…',onclick:()=>{keep();navigator.share({files:[file]}).catch(()=>{})}},card);
+ el('p',{textContent:'Nothing saved? Use Share or save, or open this page in Chrome or Safari.'},card);
+ download(url,name);keep();
+};
+
+/* 2. video: unlock sound on the tap, never hang, always finish */
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+film=async function(){
+ if(starting||rec)return;starting=true;
+ try{
+  const two=!!duo,n=cur>=0?cur:(two?0:1),t=TRACKS[n];
+  say('preparing video…');
+  await limit(ctx.resume(),1500).catch(()=>{});
+  if(!t.buf&&t.src)await limit((async()=>{const r=await fetch(t.src);if(r.ok)t.buf=await ctx.decodeAudioData(await r.arrayBuffer())})(),8000).catch(()=>{});
+  const c=mk(720,1280),g=c.getContext('2d'),text=mk(720,1280),tx=text.getContext('2d'),stream=c.captureStream(30),parts=[];
+  let out=null;
+  if(t.buf&&ctx.state==='running'){out=ctx.createMediaStreamDestination();gain.connect(out);stream.addTrack(out.stream.getAudioTracks()[0]);play(n)}
+  const type=['video/mp4;codecs=avc1.4d002a,mp4a.40.2','video/mp4;codecs=avc1.42001f,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  const r=new MediaRecorder(stream,{...(type&&{mimeType:type}),videoBitsPerSecond:5e6});
+  const shield=el('div',{id:'shield'},document.body);
+  let end=0,label=null,done=false,watchdog=0;
+  const finish=()=>{
+   if(done)return;done=true;clearTimeout(watchdog);rec=null;shield.remove();
+   if(out)gain.disconnect(out);stream.getTracks().forEach(x=>x.stop());
+   const mime=(r.mimeType||type||'video/webm').split(';')[0];
+   if(!parts.length)return say('the recording was empty, please try again');
+   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>record().catch(()=>{}));
+  };
+  const stop=()=>{if(r.state!=='inactive')r.stop();setTimeout(finish,3000)};
+  el('button',{textContent:'● Recording… tap to finish',onclick:stop},shield);
+  $('#ded').hidden=true;panel.hidden=true;$('#cap').classList.remove('on');
+  if(two){duo.t=performance.now()+300;duo.step=0}
+  else{endHold();cam={x:W/2,y:H/2,z:1};tg={...cam};T=0;capI=0;tour=false;toured=false;auto.on=false;ptr.on=false;L.a=0;q=stops}
+  r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  r.onstop=finish;r.onerror=stop;
+  const shot=now=>{
+   if(done||r.state!=='recording')return;
+   const k=Math.max(720/vw,Math.min(720/(iw*vw/W),1280/(vh*.6))),w=vw*k,h=vh*k;
+   g.fillStyle=BG;g.fillRect(0,0,720,1280);g.drawImage(cv,(720-w)/2,(1280-h)/2,w,h);
+   const words2=$('#cap').classList.contains('on')?$('#cap').textContent:'';
+   if(words2!==label){label=words2;tx.clearRect(0,0,720,1280);lines(tx,'LoveMatrix',360,90,680,44,'#d9b37a');lines(tx,label,360,1090,640,44,'#f8ece6');lines(tx,$('#hd').textContent.trim(),360,1245,680,24,'#a8919a')}
+   g.drawImage(text,0,0);
+   if(two?(!duo||now-duo.t>17000):(toured&&!tour)){end=end||now;if(two||now-end>3000)return stop()}
+   requestAnimationFrame(shot);
+  };
+  rec=r;r.start(...(type?.includes('mp4')?[]:[1000]));watchdog=setTimeout(stop,60000);shot(performance.now());
+ }catch(e){console.warn(e);rec=null;$('#shield')?.remove();say('video could not be made: '+e.message)}
+ finally{starting=false}
+};
+video=function(){
+ if(rec)return;
+ if(starting)return say('still preparing your video…');
+ if(!base)return say('add your photo first');
+ if(!window.MediaRecorder||!cv.captureStream)return say('video export is not supported in this browser');
+ try{audio()}catch(e){} /* must run directly on the tap, before any waiting */
+ need(film);
+};
+$('#vd').onclick=video;$('#dv').onclick=video;
+</script>
 </body>
 </html>
