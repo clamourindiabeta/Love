@@ -802,6 +802,12 @@ function record(){
   return data.slug;
  })().catch(e=>{delete mine[key];throw e});
 }
+/* saving never asks for login: a copy is stored only if already signed in */
+async function keepCopy(){
+ if(!db)return;
+ const {data}=await db.auth.getSession();
+ if(data.session)await record();
+}
 function result(blob,name,after){
  let kept=false;const keep=()=>{if(kept||!after)return;kept=true;setTimeout(after,1500)};
  const url=URL.createObjectURL(blob),{card}=sheet('Ready',()=>URL.revokeObjectURL(url));
@@ -812,7 +818,7 @@ function result(blob,name,after){
 }
 function save(){
  if(!base)return say('add your photo first');
- need(async()=>{
+ (async()=>{
   say('preparing image…');
   const c=mk(1080,1920),g=c.getContext('2d'),k=Math.min(1000/iw,1360/ih);
   g.fillStyle=BG;g.fillRect(0,0,1080,1920);
@@ -821,8 +827,8 @@ function save(){
   lines(g,'LoveMatrix',540,120,1000,64,'#d9b37a');
   lines(g,who(),540,1660,940,64,'#f8ece6');lines(g,$('#ms').value.trim(),540,1735,940,44,'#f2a0b5');
   lines(g,$('#hd').textContent.trim(),540,1870,1000,32,'#a8919a');
-  result(await toBlob(c,'image/png'),'lovematrix-story.png',()=>record().catch(e=>say(e.message)));hideCap(100);
- });
+  result(await toBlob(c,'image/png'),'lovematrix-story.png',()=>keepCopy().catch(e=>console.warn(e)));hideCap(100);
+ })().catch(e=>say(e.message||'something went wrong'));
 }
 function shortLink(){
  if(!im)return say('add your photo first');
@@ -843,7 +849,7 @@ function video(){
  if(rec)return rec.stop();
  if(!base)return say('add your photo first');
  if(!window.MediaRecorder||!cv.captureStream)return say('video export is not supported in this browser');
- need(film);
+ film();
 }
 async function film(){
  if(starting||rec)return;starting=true;
@@ -865,7 +871,7 @@ async function film(){
   r.onstop=()=>{rec=null;shield.remove();if(out)gain.disconnect(out);stream.getTracks().forEach(x=>x.stop());
    const mime=(r.mimeType||type||'video/webm').split(';')[0];
    if(!parts.length)return say('the recording was empty, please try again');
-   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>record().catch(()=>{}))};
+   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>keepCopy().catch(()=>{}))};
   const shot=now=>{
    if(rec!==r||r.state!=='recording')return;
    const k=Math.max(720/vw,Math.min(720/(iw*vw/W),1280/(vh*.6))),w=vw*k,h=vh*k;
@@ -1110,7 +1116,7 @@ film=async function(){
    if(out)gain.disconnect(out);stream.getTracks().forEach(x=>x.stop());
    const mime=(r.mimeType||type||'video/webm').split(';')[0];
    if(!parts.length)return say('the recording was empty, please try again');
-   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>record().catch(()=>{}));
+   result(new Blob(parts,{type:mime}),'lovematrix.'+(mime.includes('mp4')?'mp4':'webm'),()=>keepCopy().catch(()=>{}));
   };
   const stop=()=>{if(r.state!=='inactive')r.stop();setTimeout(finish,3000)};
   el('button',{textContent:'● Recording… tap to finish',onclick:stop},shield);
@@ -1139,7 +1145,7 @@ video=function(){
  if(!base)return say('add your photo first');
  if(!window.MediaRecorder||!cv.captureStream)return say('video export is not supported in this browser');
  try{audio()}catch(e){} /* must run directly on the tap, before any waiting */
- need(film);
+ film();
 };
 $('#vd').onclick=video;$('#dv').onclick=video;
 </script>
