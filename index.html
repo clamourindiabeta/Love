@@ -820,14 +820,18 @@ function save(){
  if(!base)return say('add your photo first');
  (async()=>{
   say('preparing image…');
-  const c=mk(1080,1920),g=c.getContext('2d'),k=Math.min(1000/iw,1360/ih);
+  /* draw at 2.7x so the small words stay sharp (about 15 MP, within phone canvas limits) */
+  const S=2.7,c=mk(1080*S,1920*S),g=c.getContext('2d'),k=Math.min(1000/iw,1360/ih);g.scale(S,S);g.imageSmoothingQuality='high';
   g.fillStyle=BG;g.fillRect(0,0,1080,1920);
   g.save();g.translate(540-(ix+iw/2)*k,880-(iy+ih/2)*k);g.scale(k,k);g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
   if(im.made)g.drawImage(im,ix,iy,iw,ih);else paint(g,ix,iy,ix+iw,iy+ih);g.restore();
   lines(g,'LoveMatrix',540,120,1000,64,'#d9b37a');
   lines(g,who(),540,1660,940,64,'#f8ece6');lines(g,$('#ms').value.trim(),540,1735,940,44,'#f2a0b5');
   lines(g,$('#hd').textContent.trim(),540,1870,1000,32,'#a8919a');
-  result(await toBlob(c,'image/png'),'lovematrix-story.png',()=>keepCopy().catch(e=>console.warn(e)));hideCap(100);
+  let out=await toBlob(c,'image/png');
+  if(!out){const d=mk(2160,3840);d.getContext('2d').drawImage(c,0,0,2160,3840);out=await toBlob(d,'image/png')}
+  if(!out)throw new Error('could not create the image');
+  result(out,'lovematrix-story.png',()=>keepCopy().catch(e=>console.warn(e)));hideCap(100);
  })().catch(e=>say(e.message||'something went wrong'));
 }
 function shortLink(){
